@@ -1,0 +1,1490 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart QR Template Maker</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+:root{
+ --red:#8f1720;
+ --gold:#c58a1b;
+ --bg:#fff8ed;
+ --line:#e8d8bf;
+ --blue:#078bd0;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--bg);
+ font-family:system-ui,"Noto Sans Bengali",sans-serif;
+ color:#26221e;
+}
+header{
+ background:linear-gradient(120deg,#71131b,#a72828);
+ color:white;text-align:center;padding:20px 14px;
+ border-bottom:5px solid #dca33d;
+}
+header h1{margin:0;font-size:clamp(22px,5vw,32px)}
+header p{margin:6px 0 0;color:#ffe8bd}
+main{
+ max-width:1200px;margin:18px auto;padding:0 13px 30px;
+ display:grid;grid-template-columns:minmax(280px,390px) minmax(0,1fr);
+ gap:16px;
+}
+.panel,.preview{
+ background:white;border:1px solid var(--line);
+ border-radius:14px;padding:15px;
+ box-shadow:0 4px 18px #5424000c;min-width:0;
+}
+h2{font-size:18px;color:#801a20;margin:0 0 12px}
+h3{font-size:15px;margin:12px 0 8px;color:#652027}
+label{display:block;font-weight:650;font-size:14px;margin:10px 0 5px}
+input,select,textarea{
+ font:inherit;width:100%;padding:9px 10px;
+ border:1px solid #d7c6ac;border-radius:8px;background:white;
+}
+input[type=color]{height:42px;padding:4px}
+input[type=range]{padding:0;accent-color:#8f1720}
+input[type=checkbox]{width:auto}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+button{
+ border:0;border-radius:8px;padding:10px 12px;
+ background:var(--red);color:white;font-weight:700;cursor:pointer;
+}
+button.alt{background:#f4e7d5;color:#68151b;border:1px solid #e2cba9}
+button.gold{background:#c58a1b;color:#201300}
+button:disabled{opacity:.45;cursor:not-allowed}
+small,.muted{font-size:12px;color:#70675d;line-height:1.5}
+.note{
+ background:#fff6e6;border-left:3px solid var(--gold);
+ padding:9px;border-radius:6px;font-size:12px;
+ line-height:1.5;margin:10px 0;
+}
+hr{border:0;border-top:1px solid #eee;margin:16px 0}
+.status{font-size:13px;color:#176b38;min-height:22px;margin-top:9px}
+.bad{color:#a21d24}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:13px}
+.tab{background:#f3e7d6;color:#651820;border:1px solid #e3cba9}
+.tab.active{background:var(--red);color:white}
+.previewTop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#stage{
+ background:#f1eee9;border:1px dashed #c9bda9;border-radius:10px;
+ min-height:360px;display:flex;align-items:center;
+ justify-content:center;padding:10px;overflow:hidden;
+}
+#posterCanvas{
+ max-width:100%;max-height:72vh;object-fit:contain;
+ touch-action:none;box-shadow:0 3px 14px #0002;background:white;
+}
+#qrPreview{
+ max-width:100%;width:min(330px,80vw);height:auto;
+ image-rendering:pixelated;border:1px solid #eee;background:white;
+}
+#cropWrap{
+ background:#eee;border:1px dashed #aaa;border-radius:8px;
+ padding:8px;overflow:auto;
+}
+#cropCanvas{
+ max-width:100%;height:auto;touch-action:none;
+ display:block;margin:auto;cursor:crosshair;
+}
+.hidden{display:none!important}
+.checkline{display:flex;gap:8px;align-items:center;margin-top:8px}
+.checkline label{margin:0}
+
+/* QR ARROW CONTROL */
+.arrowBox{
+ display:grid;grid-template-columns:repeat(3,48px);
+ grid-template-rows:repeat(3,43px);
+ gap:5px;justify-content:center;margin:12px auto;
+}
+.arrowBox button{
+ padding:5px;background:#f4e7d5;color:#68151b;
+ border:1px solid #dfc5a2;font-size:22px;
+ display:flex;align-items:center;justify-content:center;
+ touch-action:manipulation;user-select:none;
+}
+.arrowBox button:active{background:#8f1720;color:white}
+.arrowBox .middle{
+ background:#fff8ed;color:#8f1720;font-size:17px;
+}
+.positionInfo{
+ text-align:center;font-size:12px;color:#70675d;margin-top:5px;
+}
+
+/* CROP HANDLE */
+.cropHelp{font-size:12px;line-height:1.6;color:#70675d}
+@media(max-width:800px){
+ main{grid-template-columns:1fr}
+ .preview{order:-1}
+ #stage{min-height:260px}
+ #posterCanvas{max-height:58vh}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <h1>Smart QR Template Maker</h1>
+ <p>Poster Maker · QR Generator · Logo · Smart Crop · PDF Export</p>
+</header>
+
+<main>
+<section class="panel">
+
+<div class="tabs">
+ <button class="tab active" data-tab="poster">Poster Maker</button>
+ <button class="tab" data-tab="generator">QR Generator</button>
+ <button class="tab" data-tab="crop">QR Crop</button>
+</div>
+
+<!-- POSTER MAKER -->
+<div id="posterTab">
+<h2>Poster ও Payment QR Upload</h2>
+
+<label>Template / Poster Upload</label>
+<input id="templateFile" type="file" accept="image/*">
+
+<label>Payment QR Upload</label>
+<input id="qrFile" type="file" accept="image/*">
+
+<div class="note">
+ QR ছবির উপর আঙুল দিয়ে ধরে টানুন। Arrow Button দিয়েও QR-এর অবস্থান পরিবর্তন করতে পারবেন।
+</div>
+
+<h3>QR Position Control</h3>
+
+<div class="arrowBox">
+ <span></span>
+ <button type="button" data-move="up" aria-label="Move Up">↑</button>
+ <span></span>
+
+ <button type="button" data-move="left" aria-label="Move Left">←</button>
+ <button type="button" class="middle" disabled>QR</button>
+ <button type="button" data-move="right" aria-label="Move Right">→</button>
+
+ <span></span>
+ <button type="button" data-move="down" aria-label="Move Down">↓</button>
+ <span></span>
+</div>
+
+<label>Arrow Movement Step</label>
+<select id="moveStep">
+ <option value="1">Slow – 1%</option>
+ <option value="2" selected>Normal – 2%</option>
+ <option value="5">Fast – 5%</option>
+</select>
+
+<div class="positionInfo" id="positionInfo">
+X: 50% · Y: 50%
+</div>
+
+<hr>
+
+<h3>QR Size</h3>
+<div class="row">
+ <input id="sizeRange" type="range" min="5" max="95" value="35">
+ <output id="sizeValue">35%</output>
+</div>
+
+<label>QR Width (%)</label>
+<input id="sizeNumber" type="number" min="5" max="95" value="35">
+
+<div class="row" style="margin-top:8px">
+ <button class="alt" id="centerBtn">Center</button>
+ <button class="alt" id="fitBtn">Fit QR</button>
+</div>
+
+<hr>
+
+<h3>Template Position Save</h3>
+<label>Template Name</label>
+<input id="templateName" placeholder="যেমন: Payment Poster">
+
+<button class="gold" id="saveBtn" disabled style="width:100%;margin-top:8px">
+ Save Position
+</button>
+
+<label>Saved Templates</label>
+<select id="savedTemplates">
+ <option value="">Template নির্বাচন করুন</option>
+</select>
+
+<div class="row">
+ <button class="alt" id="loadBtn">Load</button>
+ <button class="alt" id="deleteBtn">Delete</button>
+</div>
+
+<hr>
+
+<h3>Download Final Poster</h3>
+<div class="row">
+ <button id="pngBtn" disabled>PNG Download</button>
+ <button class="alt" id="jpgBtn" disabled>JPG Download</button>
+</div>
+
+<button class="gold" id="pdfBtn" disabled style="width:100%;margin-top:8px">
+ PDF Download
+</button>
+
+<p class="muted">PDF তৈরি করতে Internet connection প্রয়োজন হতে পারে।</p>
+</div>
+
+<!-- QR GENERATOR -->
+<div id="generatorTab" class="hidden">
+<h2>নিজের QR Code তৈরি করুন</h2>
+
+<label>QR Type</label>
+<select id="qrType">
+ <option value="upi">UPI Payment QR</option>
+ <option value="text">Text / URL QR</option>
+</select>
+
+<div id="upiFields">
+ <label>UPI ID / VPA *</label>
+ <input id="upiId" placeholder="yourname@upi">
+
+ <label>Payee Name</label>
+ <input id="payee" placeholder="CA & CC Jana Seva Kendra">
+
+ <div class="grid2">
+  <div>
+   <label>Amount (Optional ₹)</label>
+   <input id="amount" type="number" min="1" step="0.01" placeholder="100">
+  </div>
+  <div>
+   <label>Transaction Note</label>
+   <input id="tnote" placeholder="Payment">
+  </div>
+ </div>
+</div>
+
+<div id="textFields" class="hidden">
+ <label>Text / Website URL</label>
+ <textarea id="qrText" rows="3" placeholder="https://example.com"></textarea>
+</div>
+
+<hr>
+<h3>QR Design Edit</h3>
+
+<div class="grid2">
+ <div>
+  <label>QR Color</label>
+  <input id="qrColor" type="color" value="#111111">
+ </div>
+ <div>
+  <label>Background Color</label>
+  <input id="bgColor" type="color" value="#ffffff">
+ </div>
+</div>
+
+<div class="grid2">
+ <div>
+  <label>QR Pattern</label>
+  <select id="qrShape">
+   <option value="square">Square</option>
+   <option value="dot">Round Dots</option>
+  </select>
+ </div>
+ <div>
+  <label>Corner Eye</label>
+  <select id="eyeShape">
+   <option value="square">Square</option>
+   <option value="round">Rounded</option>
+  </select>
+ </div>
+</div>
+
+<label>Quiet Zone / White Border</label>
+<select id="quiet">
+ <option value="4">Normal</option>
+ <option value="6">Wide</option>
+ <option value="2">Compact</option>
+</select>
+
+<hr>
+<h3>QR Logo Add</h3>
+
+<label>Upload Your Logo</label>
+<input id="logoFile" type="file" accept="image/*">
+
+<div class="grid2">
+ <div>
+  <label>Logo Size (%)</label>
+  <input id="logoSize" type="range" min="10" max="25" value="18">
+ </div>
+ <div>
+  <label>Logo Border</label>
+  <select id="logoBorder">
+   <option value="yes">White Border</option>
+   <option value="no">No Border</option>
+  </select>
+ </div>
+</div>
+
+<button class="alt" id="removeLogo" style="width:100%;margin-top:8px">
+ Remove Logo
+</button>
+
+<div class="checkline">
+ <input id="highContrast" type="checkbox" checked>
+ <label for="highContrast">High contrast recommended</label>
+</div>
+
+<div class="row" style="margin-top:13px">
+ <button id="makeQr">Generate QR</button>
+ <button id="refreshDesign" class="alt">Apply Design</button>
+</div>
+
+<div class="note">
+ QR তৈরি হওয়ার পর নিজের UPI App দিয়ে Scan করে পরীক্ষা করুন। Logo বেশি বড় করলে QR Scan নাও হতে পারে।
+</div>
+
+<button id="useQr" class="gold" disabled style="width:100%">
+ এই QR Poster-এ ব্যবহার করুন
+</button>
+</div>
+
+<!-- CROP TOOL -->
+<div id="cropTab" class="hidden">
+<h2>Smart Perspective Crop Tool</h2>
+
+<label>QR Image Upload</label>
+<input id="cropFile" type="file" accept="image/*">
+
+<p class="cropHelp">
+ প্রথমে ছবির উপর Crop Area তৈরি করুন। তারপর চারটি নীল কোণ ধরে আলাদাভাবে টেনে সীমানা ঠিক করুন। চার পাশের মাঝের Handle দিয়ে Edge সরাতে পারবেন। Crop-এর ভিতরের অংশ টেনে পুরো Selection সরানো যাবে।
+</p>
+
+<div id="cropWrap">
+ <canvas id="cropCanvas" width="300" height="200"></canvas>
+</div>
+
+<div class="row" style="margin-top:10px">
+ <button id="cropApply" disabled>Crop Apply</button>
+ <button id="cropReset" class="alt" disabled>Reset</button>
+</div>
+
+<button id="cropUse" class="gold" disabled style="width:100%;margin-top:8px">
+ Cropped QR Poster-এ ব্যবহার করুন
+</button>
+
+<div class="note">
+ চারটি কোণ QR-এর বাইরের সীমানায় রাখুন। QR-এর Finder Square বা প্রয়োজনীয় অংশ কেটে ফেলবেন না। Crop করার পরে QR Scan করে পরীক্ষা করুন।
+</div>
+</div>
+
+<div class="status" id="status" role="status"></div>
+</section>
+
+<!-- PREVIEW -->
+<section class="preview">
+<div class="previewTop">
+ <h2 id="previewTitle">Poster Live Preview</h2>
+ <span class="muted">Live Preview</span>
+</div>
+
+<div id="stage">
+ <div id="empty" class="muted">
+  Template ও QR Upload করুন অথবা QR Generator থেকে QR তৈরি করুন।
+ </div>
+ <canvas id="posterCanvas" hidden></canvas>
+</div>
+
+<div id="qrPreviewWrap" class="hidden" style="text-align:center;padding:16px">
+ <canvas id="qrPreview" width="400" height="400"></canvas>
+ <p class="muted">QR Design Preview</p>
+</div>
+
+<p class="note">
+ Preview-তে যেভাবে দেখবেন Download-এও একইভাবে থাকবে।
+</p>
+</section>
+</main>
+
+<footer style="text-align:center;padding:0 12px 22px;color:#776b5d;font-size:12px">
+ Smart QR Template Maker · আপনার ছবি Browser-এর মধ্যেই প্রসেস হয়।
+</footer>
+
+<script>
+(()=>{
+'use strict';
+
+const $=id=>document.getElementById(id);
+const poster=$('posterCanvas');
+const pctx=poster.getContext('2d');
+const crop=$('cropCanvas');
+const cctx=crop.getContext('2d');
+const qrPreview=$('qrPreview');
+const qctx=qrPreview.getContext('2d');
+
+let templateImg=null,qrImg=null;
+let templateData='',qrData='';
+let pos={x:.5,y:.5,w:.35};
+let savedId=null,db=null;
+
+let drag=false;
+let offset={x:0,y:0};
+
+let cropSource=null;
+let cropScale=1;
+let cropQuad=null;
+let cropStart=null;
+let cropAction=null;
+let cropLast=null;
+
+let generatedData='';
+let logoImg=null;
+
+/* BASIC FUNCTIONS */
+
+const say=(s,bad=false)=>{
+ $('status').textContent=s;
+ $('status').className='status'+(bad?' bad':'');
+};
+
+const read=f=>new Promise((res,rej)=>{
+ const r=new FileReader();
+ r.onload=()=>res(r.result);
+ r.onerror=()=>rej(r.error);
+ r.readAsDataURL(f);
+});
+
+const img=data=>new Promise((res,rej)=>{
+ const i=new Image();
+ i.onload=()=>res(i);
+ i.onerror=rej;
+ i.src=data;
+});
+
+function updatePositionInfo(){
+ $('positionInfo').textContent=
+ 'X: '+Math.round(pos.x*100)+'% · Y: '+Math.round(pos.y*100)+'%';
+}
+
+/* POSTER */
+
+function drawPoster(){
+ if(!templateImg)return;
+
+ poster.width=templateImg.naturalWidth;
+ poster.height=templateImg.naturalHeight;
+
+ pctx.clearRect(0,0,poster.width,poster.height);
+ pctx.drawImage(templateImg,0,0);
+
+ if(qrImg){
+  const w=poster.width*pos.w;
+  const h=w*qrImg.naturalHeight/qrImg.naturalWidth;
+
+  pctx.imageSmoothingEnabled=true;
+  pctx.imageSmoothingQuality='high';
+
+  pctx.drawImage(
+   qrImg,
+   pos.x*poster.width-w/2,
+   pos.y*poster.height-h/2,
+   w,h
+  );
+ }
+
+ poster.hidden=false;
+ $('empty').hidden=true;
+ $('saveBtn').disabled=false;
+
+ ['pngBtn','jpgBtn','pdfBtn'].forEach(id=>{
+  $(id).disabled=!qrImg;
+ });
+
+ updatePositionInfo();
+}
+
+function setSize(v){
+ v=Math.max(5,Math.min(95,Number(v)||35));
+ pos.w=v/100;
+
+ $('sizeRange').value=v;
+ $('sizeNumber').value=v;
+ $('sizeValue').value=v+'%';
+
+ drawPoster();
+}
+
+function pPoint(e){
+ const r=poster.getBoundingClientRect();
+ return {
+  x:(e.clientX-r.left)/r.width*poster.width,
+  y:(e.clientY-r.top)/r.height*poster.height
+ };
+}
+
+function rectQR(){
+ if(!qrImg)return null;
+
+ const w=poster.width*pos.w;
+ const h=w*qrImg.naturalHeight/qrImg.naturalWidth;
+
+ return {
+  x:pos.x*poster.width-w/2,
+  y:pos.y*poster.height-h/2,
+  w,h
+ };
+}
+
+/* DRAG QR */
+
+poster.addEventListener('pointerdown',e=>{
+ if(!qrImg||!templateImg)return;
+
+ const p=pPoint(e);
+ const r=rectQR();
+
+ if(p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h){
+  drag=true;
+  offset={
+   x:p.x-pos.x*poster.width,
+   y:p.y-pos.y*poster.height
+  };
+  poster.setPointerCapture(e.pointerId);
+ }
+});
+
+poster.addEventListener('pointermove',e=>{
+ if(!drag)return;
+
+ const p=pPoint(e);
+ pos.x=(p.x-offset.x)/poster.width;
+ pos.y=(p.y-offset.y)/poster.height;
+
+ drawPoster();
+});
+
+function stopPosterDrag(){drag=false}
+poster.addEventListener('pointerup',stopPosterDrag);
+poster.addEventListener('pointercancel',stopPosterDrag);
+
+/* QR ARROW MOVEMENT */
+
+function moveQR(direction){
+ if(!qrImg||!templateImg){
+  say('আগে Template ও QR Upload করুন।',true);
+  return;
+ }
+
+ const step=Number($('moveStep').value)/100;
+
+ if(direction==='up')pos.y-=step;
+ if(direction==='down')pos.y+=step;
+ if(direction==='left')pos.x-=step;
+ if(direction==='right')pos.x+=step;
+
+ const r=rectQR();
+ const halfW=r.w/(2*poster.width);
+ const halfH=r.h/(2*poster.height);
+
+ pos.x=Math.max(halfW,Math.min(1-halfW,pos.x));
+ pos.y=Math.max(halfH,Math.min(1-halfH,pos.y));
+
+ drawPoster();
+}
+
+document.querySelectorAll('[data-move]').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  moveQR(btn.dataset.move);
+ });
+});
+
+/* UPLOAD TEMPLATE */
+
+$('templateFile').onchange=async e=>{
+ const f=e.target.files[0];
+ if(!f)return;
+
+ try{
+  templateData=await read(f);
+  templateImg=await img(templateData);
+
+  pos={x:.5,y:.5,w:.35};
+  savedId=null;
+
+  $('templateName').value=f.name.replace(/\.[^.]+$/,'');
+  setSize(35);
+  drawPoster();
+
+  say('Template Upload হয়েছে।');
+ }catch{
+  say('Template খোলা যায়নি।',true);
+ }
+};
+
+/* UPLOAD QR */
+
+$('qrFile').onchange=async e=>{
+ const f=e.target.files[0];
+ if(!f)return;
+
+ try{
+  qrData=await read(f);
+  qrImg=await img(qrData);
+
+  if(!templateImg){
+   say('QR Upload হয়েছে। এখন Template Upload করুন।');
+   return;
+  }
+
+  drawPoster();
+  say('Payment QR বসেছে। Arrow অথবা Drag করে Position ঠিক করুন।');
+ }catch{
+  say('QR ছবি খোলা যায়নি।',true);
+ }
+};
+
+$('sizeRange').oninput=e=>setSize(e.target.value);
+$('sizeNumber').oninput=e=>setSize(e.target.value);
+
+$('centerBtn').onclick=()=>{
+ pos.x=.5;
+ pos.y=.5;
+ drawPoster();
+};
+
+$('fitBtn').onclick=()=>{
+ if(!qrImg||!templateImg)return;
+
+ const maxW=poster.width*.9;
+ const maxH=poster.height*.9;
+ const ratio=qrImg.naturalHeight/qrImg.naturalWidth;
+
+ const w=Math.min(maxW,maxH/ratio);
+ setSize(w/poster.width*100);
+
+ pos.x=.5;
+ pos.y=.5;
+ drawPoster();
+};
+
+/* INDEXED DB */
+
+function openDB(){
+ return new Promise((res,rej)=>{
+  const r=indexedDB.open('SmartQRTemplateMakerV3',1);
+
+  r.onupgradeneeded=()=>{
+   if(!r.result.objectStoreNames.contains('templates')){
+    r.result.createObjectStore('templates',{
+     keyPath:'id',autoIncrement:true
+    });
+   }
+  };
+
+  r.onsuccess=()=>{
+   db=r.result;
+   res();
+  };
+  r.onerror=()=>rej(r.error);
+ });
+}
+
+function dbDo(mode,fn){
+ return new Promise((res,rej)=>{
+  const tx=db.transaction('templates',mode);
+  const s=tx.objectStore('templates');
+  let value;
+
+  fn(s,v=>value=v);
+
+  tx.oncomplete=()=>res(value);
+  tx.onerror=()=>rej(tx.error);
+ });
+}
+
+async function refresh(){
+ const a=await dbDo('readonly',(s,d)=>{
+  const r=s.getAll();
+  r.onsuccess=()=>d(r.result);
+ });
+
+ $('savedTemplates').innerHTML=
+ '<option value="">Template নির্বাচন করুন</option>';
+
+ a.sort((x,y)=>y.updatedAt-x.updatedAt).forEach(v=>{
+  const o=document.createElement('option');
+  o.value=v.id;
+  o.textContent=v.name;
+  $('savedTemplates').append(o);
+ });
+}
+
+$('saveBtn').onclick=async()=>{
+ if(!templateImg)return;
+
+ try{
+  const item={
+   name:$('templateName').value.trim()||'My Template',
+   templateData,
+   pos:{...pos},
+   updatedAt:Date.now()
+  };
+
+  if(savedId){
+   item.id=savedId;
+   await dbDo('readwrite',s=>s.put(item));
+  }else{
+   savedId=await dbDo('readwrite',(s,d)=>{
+    const r=s.add(item);
+    r.onsuccess=()=>d(r.result);
+   });
+  }
+
+  await refresh();
+  $('savedTemplates').value=savedId;
+  say('Template Position Save হয়েছে।');
+ }catch{
+  say('Save করা যায়নি।',true);
+ }
+};
+
+$('loadBtn').onclick=async()=>{
+ const id=+$('savedTemplates').value;
+ if(!id)return say('Template নির্বাচন করুন।',true);
+
+ try{
+  const v=await dbDo('readonly',(s,d)=>{
+   const r=s.get(id);
+   r.onsuccess=()=>d(r.result);
+  });
+
+  if(!v)return;
+
+  templateData=v.templateData;
+  templateImg=await img(templateData);
+  pos={...v.pos};
+  savedId=v.id;
+
+  $('templateName').value=v.name;
+  setSize(pos.w*100);
+  drawPoster();
+
+  say('Template Load হয়েছে।');
+ }catch{
+  say('Template Load করা যায়নি।',true);
+ }
+};
+
+$('deleteBtn').onclick=async()=>{
+ const id=+$('savedTemplates').value;
+ if(!id)return say('Template নির্বাচন করুন।',true);
+ if(!confirm('এই Template Delete করবেন?'))return;
+
+ try{
+  await dbDo('readwrite',s=>s.delete(id));
+  if(savedId===id)savedId=null;
+  await refresh();
+  say('Template Delete হয়েছে।');
+ }catch{
+  say('Delete করা যায়নি।',true);
+ }
+};
+
+/* DOWNLOAD */
+
+function saveBlob(blob,filename){
+ if(!blob){
+  say('ফাইল তৈরি করা যায়নি।',true);
+  return;
+ }
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+
+ a.href=url;
+ a.download=filename;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+function downloadImage(type){
+ if(!templateImg||!qrImg){
+  say('আগে Template ও QR Upload করুন।',true);
+  return;
+ }
+
+ const mime=type==='jpg'?'image/jpeg':'image/png';
+
+ poster.toBlob(blob=>{
+  if(!blob){
+   say('ছবি তৈরি করা যায়নি।',true);
+   return;
+  }
+
+  saveBlob(blob,'Smart-QR-Poster.'+type);
+  say(type.toUpperCase()+' তৈরি হয়েছে।');
+ },mime,.95);
+}
+
+$('pngBtn').onclick=()=>downloadImage('png');
+$('jpgBtn').onclick=()=>downloadImage('jpg');
+
+$('pdfBtn').onclick=()=>{
+ if(!templateImg||!qrImg){
+  say('আগে Template ও QR Upload করুন।',true);
+  return;
+ }
+
+ try{
+  if(!window.jspdf||!window.jspdf.jsPDF){
+   say('PDF Library Load হয়নি। Internet Connection পরীক্ষা করুন।',true);
+   return;
+  }
+
+  say('PDF তৈরি হচ্ছে...');
+
+  const {jsPDF}=window.jspdf;
+  const orientation=poster.width>poster.height?'landscape':'portrait';
+
+  const pdf=new jsPDF({
+   orientation,
+   unit:'px',
+   format:[poster.width,poster.height],
+   compress:true
+  });
+
+  pdf.addImage(
+   poster.toDataURL('image/jpeg',.95),
+   'JPEG',0,0,poster.width,poster.height,undefined,'FAST'
+  );
+
+  pdf.save('Smart-QR-Poster.pdf');
+  say('PDF তৈরি হয়েছে।');
+ }catch(e){
+  say('PDF তৈরি করা যায়নি: '+e.message,true);
+ }
+};
+
+/* TABS */
+
+document.querySelectorAll('.tab').forEach(b=>{
+ b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>{
+   x.classList.toggle('active',x===b);
+  });
+
+  ['poster','generator','crop'].forEach(t=>{
+   $(t+'Tab').classList.toggle('hidden',t!==b.dataset.tab);
+  });
+
+  $('previewTitle').textContent=
+   b.dataset.tab==='generator'?'QR Design Preview':
+   b.dataset.tab==='crop'?'Crop Preview':'Poster Live Preview';
+
+  $('qrPreviewWrap').classList.toggle(
+   'hidden',b.dataset.tab!=='generator'
+  );
+
+  $('stage').classList.toggle(
+   'hidden',b.dataset.tab!=='poster'
+  );
+ };
+});
+
+/* QR GENERATOR */
+
+$('qrType').onchange=()=>{
+ const upi=$('qrType').value==='upi';
+ $('upiFields').classList.toggle('hidden',!upi);
+ $('textFields').classList.toggle('hidden',upi);
+};
+
+function makeMatrix(text){
+ if(typeof qrcode!=='function'){
+  throw Error('QR Library Load হয়নি। Internet চালু করুন।');
+ }
+
+ const q=qrcode(0,'H');
+ q.addData(text);
+ q.make();
+ return q;
+}
+
+function drawStyledQR(q){
+ const n=q.getModuleCount();
+ const quiet=+$('quiet').value;
+ const unit=12;
+ const size=(n+quiet*2)*unit;
+
+ qrPreview.width=size;
+ qrPreview.height=size;
+
+ const bg=$('bgColor').value;
+ let fg=$('qrColor').value;
+
+ if($('highContrast').checked){
+  fg='#000000';
+ }
+
+ const shape=$('qrShape').value;
+ const eye=$('eyeShape').value;
+
+ qctx.fillStyle=bg;
+ qctx.fillRect(0,0,size,size);
+
+ const inFinder=(r,c)=>
+  (r<7&&c<7)||(r<7&&c>=n-7)||(r>=n-7&&c<7);
+
+ qctx.fillStyle=fg;
+
+ for(let r=0;r<n;r++){
+  for(let c=0;c<n;c++){
+   if(!q.isDark(r,c)||inFinder(r,c))continue;
+
+   const x=(c+quiet)*unit;
+   const y=(r+quiet)*unit;
+
+   if(shape==='dot'){
+    qctx.beginPath();
+    qctx.arc(x+unit/2,y+unit/2,unit*.43,0,Math.PI*2);
+    qctx.fill();
+   }else{
+    qctx.fillRect(x,y,unit,unit);
+   }
+  }
+ }
+
+ /* FINDER EYES */
+ [[0,0],[0,n-7],[n-7,0]].forEach(([r,c])=>{
+  const x=(c+quiet)*unit;
+  const y=(r+quiet)*unit;
+
+  qctx.fillStyle=fg;
+
+  if(eye==='round'&&qctx.roundRect){
+   qctx.beginPath();
+   qctx.roundRect(x,y,7*unit,7*unit,unit);
+   qctx.fill();
+
+   qctx.fillStyle=bg;
+   qctx.beginPath();
+   qctx.roundRect(x+unit,y+unit,5*unit,5*unit,unit*.7);
+   qctx.fill();
+
+   qctx.fillStyle=fg;
+   qctx.beginPath();
+   qctx.roundRect(x+2*unit,y+2*unit,3*unit,3*unit,unit*.4);
+   qctx.fill();
+  }else{
+   qctx.fillRect(x,y,7*unit,7*unit);
+   qctx.fillStyle=bg;
+   qctx.fillRect(x+unit,y+unit,5*unit,5*unit);
+   qctx.fillStyle=fg;
+   qctx.fillRect(x+2*unit,y+2*unit,3*unit,3*unit);
+  }
+ });
+
+ /* LOGO */
+ if(logoImg){
+  const logoW=size*(+$('logoSize').value/100);
+  const logoH=logoW*logoImg.naturalHeight/logoImg.naturalWidth;
+  const lx=(size-logoW)/2;
+  const ly=(size-logoH)/2;
+  const pad=unit*.6;
+
+  if($('logoBorder').value==='yes'){
+   qctx.fillStyle='#ffffff';
+   qctx.fillRect(lx-pad,ly-pad,logoW+pad*2,logoH+pad*2);
+  }
+
+  qctx.drawImage(logoImg,lx,ly,logoW,logoH);
+ }
+
+ generatedData=qrPreview.toDataURL('image/png');
+}
+
+function generate(){
+ let text='';
+
+ if($('qrType').value==='upi'){
+  const id=$('upiId').value.trim();
+  const name=$('payee').value.trim();
+  const amount=$('amount').value.trim();
+  const note=$('tnote').value.trim();
+
+  if(!id||!id.includes('@')){
+   say('সঠিক UPI ID লিখুন।',true);
+   return;
+  }
+
+  const p=new URLSearchParams({
+   pa:id,pn:name||'Payment',cu:'INR'
+  });
+
+  if(amount){
+   if(+amount<=0){
+    say('Amount সঠিকভাবে লিখুন।',true);
+    return;
+   }
+   p.set('am',amount);
+  }
+
+  if(note)p.set('tn',note);
+  text='upi://pay?'+p.toString();
+ }else{
+  text=$('qrText').value.trim();
+  if(!text){
+   say('Text অথবা URL লিখুন।',true);
+   return;
+  }
+ }
+
+ try{
+  const q=makeMatrix(text);
+  drawStyledQR(q);
+
+  $('useQr').disabled=false;
+  $('qrPreviewWrap').classList.remove('hidden');
+  $('stage').classList.add('hidden');
+  $('previewTitle').textContent='QR Design Preview';
+
+  say('QR তৈরি হয়েছে।');
+ }catch(e){
+  say(e.message||'QR তৈরি করা যায়নি।',true);
+ }
+}
+
+$('makeQr').onclick=generate;
+$('refreshDesign').onclick=generate;
+
+$('logoFile').onchange=async e=>{
+ const f=e.target.files[0];
+ if(!f)return;
+
+ try{
+  logoImg=await img(await read(f));
+  say('Logo Upload হয়েছে। Generate QR চাপুন।');
+ }catch{
+  say('Logo খোলা যায়নি।',true);
+ }
+};
+
+$('removeLogo').onclick=()=>{
+ logoImg=null;
+ $('logoFile').value='';
+ if(generatedData)generate();
+ say('Logo Remove করা হয়েছে।');
+};
+
+$('logoSize').oninput=()=>{
+ if(generatedData)generate();
+};
+
+$('useQr').onclick=async()=>{
+ if(!generatedData)return;
+
+ qrData=generatedData;
+ qrImg=await img(qrData);
+
+ if(templateImg)drawPoster();
+
+ document.querySelector('[data-tab="poster"]').click();
+ say('নতুন QR Poster-এ বসানো হয়েছে।');
+};
+
+/* --------------------------------------------------
+   SMART FOUR-CORNER PERSPECTIVE CROP
+-------------------------------------------------- */
+
+function initialQuad(){
+ const m= Math.min(crop.width,crop.height)*.12;
+
+ return [
+  {x:m,y:m},
+  {x:crop.width-m,y:m},
+  {x:crop.width-m,y:crop.height-m},
+  {x:m,y:crop.height-m}
+ ];
+}
+
+function copyQuad(q){
+ return q.map(p=>({x:p.x,y:p.y}));
+}
+
+function cropPoint(e){
+ const r=crop.getBoundingClientRect();
+ return {
+  x:(e.clientX-r.left)/r.width*crop.width,
+  y:(e.clientY-r.top)/r.height*crop.height
+ };
+}
+
+function pointInPoly(p,poly){
+ let inside=false;
+ for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const a=poly[i],b=poly[j];
+  const intersect=((a.y>p.y)!==(b.y>p.y))&&
+   (p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x);
+  if(intersect)inside=!inside;
+ }
+ return inside;
+}
+
+function getHandles(){
+ const q=cropQuad;
+ return {
+  corners:q,
+  edges:[
+   {x:(q[0].x+q[1].x)/2,y:(q[0].y+q[1].y)/2,ids:[0,1]},
+   {x:(q[1].x+q[2].x)/2,y:(q[1].y+q[2].y)/2,ids:[1,2]},
+   {x:(q[2].x+q[3].x)/2,y:(q[2].y+q[3].y)/2,ids:[2,3]},
+   {x:(q[3].x+q[0].x)/2,y:(q[3].y+q[0].y)/2,ids:[3,0]}
+  ]
+ };
+}
+
+function drawCrop(){
+ if(!cropSource)return;
+
+ cctx.clearRect(0,0,crop.width,crop.height);
+ cctx.drawImage(cropSource,0,0,crop.width,crop.height);
+
+ if(!cropQuad)return;
+
+ /* Dark overlay */
+ cctx.fillStyle='rgba(0,0,0,.48)';
+ cctx.fillRect(0,0,crop.width,crop.height);
+
+ /* Show selected area */
+ cctx.save();
+ cctx.beginPath();
+ cropQuad.forEach((p,i)=>{
+  if(i===0)cctx.moveTo(p.x,p.y);
+  else cctx.lineTo(p.x,p.y);
+ });
+ cctx.closePath();
+ cctx.clip();
+ cctx.drawImage(cropSource,0,0,crop.width,crop.height);
+ cctx.restore();
+
+ /* Crop boundary */
+ cctx.beginPath();
+ cropQuad.forEach((p,i)=>{
+  if(i===0)cctx.moveTo(p.x,p.y);
+  else cctx.lineTo(p.x,p.y);
+ });
+ cctx.closePath();
+ cctx.strokeStyle='#078bd0';
+ cctx.lineWidth=3;
+ cctx.stroke();
+
+ const handles=getHandles();
+
+ /* Corner handles */
+ handles.corners.forEach(p=>{
+  cctx.beginPath();
+  cctx.arc(p.x,p.y,11,0,Math.PI*2);
+  cctx.fillStyle='rgba(7,139,208,.15)';
+  cctx.fill();
+  cctx.lineWidth=3;
+  cctx.strokeStyle='#078bd0';
+  cctx.stroke();
+
+  cctx.beginPath();
+  cctx.arc(p.x,p.y,4,0,Math.PI*2);
+  cctx.fillStyle='#ffffff';
+  cctx.fill();
+ });
+
+ /* Edge handles */
+ handles.edges.forEach(p=>{
+  cctx.save();
+  cctx.translate(p.x,p.y);
+  const horizontal=p.ids[0]===0||p.ids[0]===2;
+  if(!horizontal)cctx.rotate(Math.PI/2);
+
+  cctx.beginPath();
+  cctx.roundRect(-17,-6,34,12,6);
+  cctx.fillStyle='#ffffff';
+  cctx.fill();
+  cctx.lineWidth=3;
+  cctx.strokeStyle='#078bd0';
+  cctx.stroke();
+  cctx.restore();
+ });
+
+ $('cropApply').disabled=false;
+}
+
+function distance(a,b){
+ return Math.hypot(a.x-b.x,a.y-b.y);
+}
+
+function detectCropAction(p){
+ if(!cropQuad)return null;
+
+ const h=getHandles();
+
+ /* Corner detection */
+ for(let i=0;i<4;i++){
+  if(distance(p,h.corners[i])<24){
+   return {type:'corner',index:i};
+  }
+ }
+
+ /* Edge detection */
+ for(let i=0;i<4;i++){
+  if(distance(p,h.edges[i])<22){
+   return {type:'edge',ids:h.edges[i].ids};
+  }
+ }
+
+ /* Inside polygon: move entire crop */
+ if(pointInPoly(p,cropQuad)){
+  return {type:'move'};
+ }
+
+ return null;
+}
+
+crop.addEventListener('pointerdown',e=>{
+ if(!cropSource)return;
+
+ const p=cropPoint(e);
+ cropAction=detectCropAction(p);
+ cropLast=p;
+
+ if(!cropAction){
+  /* New rectangular crop selection */
+  cropStart=p;
+  cropQuad=[
+   {x:p.x,y:p.y},
+   {x:p.x,y:p.y},
+   {x:p.x,y:p.y},
+   {x:p.x,y:p.y}
+  ];
+  cropAction={type:'new'};
+ }
+
+ crop.setPointerCapture(e.pointerId);
+ drawCrop();
+});
+
+crop.addEventListener('pointermove',e=>{
+ if(!cropSource||!cropAction)return;
+
+ const p=cropPoint(e);
+ const dx=p.x-cropLast.x;
+ const dy=p.y-cropLast.y;
+
+ if(cropAction.type==='new'){
+  const a=cropStart;
+  cropQuad=[
+   {x:a.x,y:a.y},
+   {x:p.x,y:a.y},
+   {x:p.x,y:p.y},
+   {x:a.x,y:p.y}
+  ];
+ }
+
+ if(cropAction.type==='corner'){
+  const i=cropAction.index;
+  cropQuad[i]={
+   x:Math.max(0,Math.min(crop.width,p.x)),
+   y:Math.max(0,Math.min(crop.height,p.y))
+  };
+ }
+
+ if(cropAction.type==='edge'){
+  cropAction.ids.forEach(i=>{
+   cropQuad[i]={
+    x:Math.max(0,Math.min(crop.width,cropQuad[i].x+dx)),
+    y:Math.max(0,Math.min(crop.height,cropQuad[i].y+dy))
+   };
+  });
+ }
+
+ if(cropAction.type==='move'){
+  cropQuad=cropQuad.map(q=>({
+   x:Math.max(0,Math.min(crop.width,q.x+dx)),
+   y:Math.max(0,Math.min(crop.height,q.y+dy))
+  }));
+ }
+
+ cropLast=p;
+ drawCrop();
+});
+
+function finishCrop(){
+ cropAction=null;
+ cropStart=null;
+ cropLast=null;
+}
+
+crop.addEventListener('pointerup',finishCrop);
+crop.addEventListener('pointercancel',finishCrop);
+
+/* AFFINE TRANSFORM FOR PERSPECTIVE CROP */
+
+function affineFromTriangles(src,dst){
+ const [p0,p1,p2]=src;
+ const [q0,q1,q2]=dst;
+
+ const x0=p0.x,y0=p0.y;
+ const x1=p1.x,y1=p1.y;
+ const x2=p2.x,y2=p2.y;
+
+ const den=x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1);
+
+ if(Math.abs(den)<.00001)throw Error('Crop Area সঠিক নয়।');
+
+ function solve(v0,v1,v2){
+  const a=(v0*(y1-y2)+v1*(y2-y0)+v2*(y0-y1))/den;
+  const c=(v0*(x2-x1)+v1*(x0-x2)+v2*(x1-x0))/den;
+  const e=(v0*(x1*y2-x2*y1)+v1*(x2*y0-x0*y2)+v2*(x0*y1-x1*y0))/den;
+  return [a,c,e];
+ }
+
+ const [a,c,e]=solve(q0.x,q1.x,q2.x);
+ const [b,d,f]=solve(q0.y,q1.y,q2.y);
+
+ return {a,b,c,d,e,f};
+}
+
+function drawMappedTriangle(out,srcPts,dstPts){
+ const ctx=out.getContext('2d');
+ const t=affineFromTriangles(srcPts,dstPts);
+
+ ctx.save();
+ ctx.beginPath();
+ ctx.moveTo(dstPts[0].x,dstPts[0].y);
+ ctx.lineTo(dstPts[1].x,dstPts[1].y);
+ ctx.lineTo(dstPts[2].x,dstPts[2].y);
+ ctx.closePath();
+ ctx.clip();
+
+ ctx.transform(t.a,t.b,t.c,t.d,t.e,t.f);
+ ctx.drawImage(cropSource,0,0);
+ ctx.restore();
+}
+
+function perspectiveCrop(){
+ if(!cropQuad||!cropSource)throw Error('আগে Crop Area নির্বাচন করুন।');
+
+ const scale=cropSource.width/crop.width;
+ const q=cropQuad.map(p=>({x:p.x*scale,y:p.y*scale}));
+
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+ const W=Math.max(dist(q[0],q[1]),dist(q[3],q[2]));
+ const H=Math.max(dist(q[0],q[3]),dist(q[1],q[2]));
+
+ const out=document.createElement('canvas');
+ out.width=Math.max(1,Math.round(W));
+ out.height=Math.max(1,Math.round(H));
+
+ const dst=[
+  {x:0,y:0},
+  {x:out.width,y:0},
+  {x:out.width,y:out.height},
+  {x:0,y:out.height}
+ ];
+
+ drawMappedTriangle(
+  out,
+  [q[0],q[1],q[2]],
+  [dst[0],dst[1],dst[2]]
+ );
+
+ drawMappedTriangle(
+  out,
+  [q[0],q[2],q[3]],
+  [dst[0],dst[2],dst[3]]
+ );
+
+ return out;
+}
+
+/* CROP UPLOAD */
+
+$('cropFile').onchange=async e=>{
+ const f=e.target.files[0];
+ if(!f)return;
+
+ try{
+  cropSource=await img(await read(f));
+
+  const maxW=650;
+  cropScale=Math.min(1,maxW/cropSource.width);
+
+  crop.width=Math.round(cropSource.width*cropScale);
+  crop.height=Math.round(cropSource.height*cropScale);
+
+  cropQuad=initialQuad();
+
+  $('cropApply').disabled=false;
+  $('cropReset').disabled=false;
+  $('cropUse').disabled=true;
+
+  drawCrop();
+  say('চারটি কোণ ধরে Crop Area ঠিক করুন।');
+ }catch{
+  say('ছবি খোলা যায়নি।',true);
+ }
+};
+
+$('cropReset').onclick=()=>{
+ if(!cropSource)return;
+ cropQuad=initialQuad();
+ $('cropUse').disabled=true;
+ drawCrop();
+ say('Crop Selection Reset হয়েছে।');
+};
+
+$('cropApply').onclick=()=>{
+ try{
+  const out=perspectiveCrop();
+  generatedData=out.toDataURL('image/png');
+
+  $('cropUse').disabled=false;
+  say('Perspective Crop সম্পন্ন হয়েছে।');
+ }catch(e){
+  say(e.message||'Crop করা যায়নি।',true);
+ }
+};
+
+$('cropUse').onclick=async()=>{
+ if(!generatedData)return;
+
+ try{
+  qrData=generatedData;
+  qrImg=await img(qrData);
+
+  if(templateImg)drawPoster();
+
+  document.querySelector('[data-tab="poster"]').click();
+  say('Cropped QR Poster-এ বসেছে।');
+ }catch{
+  say('Cropped QR Load করা যায়নি।',true);
+ }
+};
+
+/* DATABASE START */
+
+openDB()
+ .then(refresh)
+ .catch(()=>{
+  say('এই Browser-এ Template Save চালু করা যায়নি।',true);
+ });
+
+})();
+</script>
+
+</body>
+</html>
